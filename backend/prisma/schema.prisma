@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 enum RolUsuario {
@@ -24,112 +25,126 @@ enum EstadoExpediente {
   OBSERVADO
   DERIVADO
   EN_INSPECCION
+  PENDIENTE_APROBACION
   ATENDIDO
   ARCHIVADO
 }
 
+enum EstadoSolicitud {
+  PENDIENTE
+  APROBADA
+  RECHAZADA
+}
+
 model Area {
-  id                    String             @id @default(uuid())
-  nombre                String
-  siglas                String
-  activo                Boolean            @default(true)
-  usuarios              Usuario[]
-  categoriasDestino     CategoriaTupa[]    @relation("CategoriaDestino")
-  expedientesActuales   Expediente[]       @relation("ExpedienteAreaActual")
-  historialOrigen       HistorialFlujo[]   @relation("AreaOrigen")
-  historialDestino      HistorialFlujo[]   @relation("AreaDestino")
+  id                  String            @id @default(uuid())
+  nombre              String
+  siglas              String
+  activo              Boolean           @default(true)
+  usuarios            Usuario[]
+  categoriasDestino   CategoriaTupa[]   @relation("CategoriaDestino")
+  expedientesActuales Expediente[]      @relation("ExpedienteAreaActual")
+  historialOrigen     HistorialFlujo[]  @relation("AreaOrigen")
+  historialDestino    HistorialFlujo[]  @relation("AreaDestino")
+  solicitudesAcceso   SolicitudAcceso[]
 }
 
 model Usuario {
-  id                 String            @id @default(uuid())
-  dni                String
-  nombres            String
-  apellidos          String
-  email              String            @unique
-  passwordHash       String
-  rol                RolUsuario
-  areaId             String
-  area               Area              @relation(fields: [areaId], references: [id])
-  intentosFallidos   Int               @default(0)
-  bloqueadoHasta     DateTime?
-  activo             Boolean           @default(true)
-  createdAt          DateTime          @default(now())
-  expedientes        Expediente[]      @relation("UsuarioRegistro")
-  revisionesIA       AnalisisIA[]      @relation("RevisionIA")
-  historial          HistorialFlujo[]
-  reportes           LogReporte[]
-  auditorias         AuditLog[]
+  id                   String            @id @default(uuid())
+  authUserId           String            @unique
+  dni                  String
+  nombres              String
+  apellidos            String
+  email                String            @unique
+  rol                  RolUsuario
+  areaId               String
+  area                 Area              @relation(fields: [areaId], references: [id])
+  activo               Boolean           @default(true)
+  createdAt            DateTime          @default(now())
+  expedientes          Expediente[]      @relation("UsuarioRegistro")
+  revisionesIA         AnalisisIA[]      @relation("RevisionIA")
+  historial            HistorialFlujo[]
+  reportes             LogReporte[]
+  auditorias           AuditLog[]
+  solicitudesRevisadas SolicitudAcceso[] @relation("SolicitudRevisadaPor")
+
+  @@map("usuarios")
 }
 
 model CategoriaTupa {
-  id                    String          @id @default(uuid())
-  codigoTupa            String          @unique
-  nombre                String
-  descripcion           String
-  requisitos            Json
-  plazoDiasHabiles      Int
-  areaDestinoDefaultId  String
-  areaDestinoDefault    Area            @relation("CategoriaDestino", fields: [areaDestinoDefaultId], references: [id])
-  expedientes           AnalisisIA[]    @relation("CategoriaSugerida")
-  categoriasFinales     AnalisisIA[]    @relation("CategoriaFinal")
+  id                   String       @id @default(uuid())
+  codigoTupa           String       @unique
+  nombre               String
+  descripcion          String
+  requisitos           Json
+  plazoDiasHabiles     Int
+  activo               Boolean      @default(true)
+  areaDestinoDefaultId String
+  areaDestinoDefault   Area         @relation("CategoriaDestino", fields: [areaDestinoDefaultId], references: [id])
+  expedientes          AnalisisIA[] @relation("CategoriaSugerida")
+  categoriasFinales    AnalisisIA[] @relation("CategoriaFinal")
 }
 
 model Expediente {
-  id                    String             @id @default(uuid())
-  codigoExpediente      String             @unique
-  solicitanteTipo       TipoSolicitante
-  solicitanteDniRuc     String
-  solicitanteNombre     String
-  codigoSuministro      String?
-  asunto                String
-  folioCount            Int
-  s3KeyArchivo          String
-  estado                EstadoExpediente   @default(RECIBIDO)
-  fechaIngreso          DateTime           @default(now())
-  fechaInicioProceso    DateTime?
-  fechaFinProceso       DateTime?
-  duracionSegundos      Int?
-  usuarioRegistroId     String
-  usuarioRegistro       Usuario            @relation("UsuarioRegistro", fields: [usuarioRegistroId], references: [id])
-  areaActualId          String
-  areaActual            Area               @relation("ExpedienteAreaActual", fields: [areaActualId], references: [id])
-  analisisIA            AnalisisIA?
-  historial             HistorialFlujo[]
+  id                 String           @id @default(uuid())
+  codigoExpediente   String           @unique
+  solicitanteTipo    TipoSolicitante
+  solicitanteDniRuc  String
+  solicitanteNombre  String
+  codigoSuministro   String?
+  asunto             String
+  folios             Int
+  storagePath        String
+  estado             EstadoExpediente @default(RECIBIDO)
+  fechaIngreso       DateTime         @default(now())
+  fechaInicioProceso DateTime?
+  fechaDerivacion    DateTime?
+  fechaFinProceso    DateTime?
+  duracionSegundos   Int?
+  usuarioRegistroId  String
+  usuarioRegistro    Usuario          @relation("UsuarioRegistro", fields: [usuarioRegistroId], references: [id])
+  areaActualId       String
+  areaActual         Area             @relation("ExpedienteAreaActual", fields: [areaActualId], references: [id])
+  analisisIA         AnalisisIA?
+  historial          HistorialFlujo[]
+
+  @@index([estado, fechaIngreso])
+  @@index([areaActualId, estado])
 }
 
 model AnalisisIA {
-  id                    String          @id @default(uuid())
-  expedienteId          String          @unique
-  expediente            Expediente      @relation(fields: [expedienteId], references: [id])
-  modeloUsado           String          @default("gemini-2.5-flash")
-  categoriaSugeridaId   String?
-  categoriaSugerida     CategoriaTupa?  @relation("CategoriaSugerida", fields: [categoriaSugeridaId], references: [id])
-  categoriaFinalId      String?
-  categoriaFinal        CategoriaTupa?  @relation("CategoriaFinal", fields: [categoriaFinalId], references: [id])
-  confianzaScore        Float
-  datosExtraidosJson    Json
-  observacionesRequisitos String?
-  fueCorregido          Boolean         @default(false)
-  tiempoInferenciaMs    Int
-  revisadoPorId         String?
-  revisadoPor           Usuario?        @relation("RevisionIA", fields: [revisadoPorId], references: [id])
-  fechaRevision         DateTime?
+  id                  String         @id @default(uuid())
+  expedienteId        String         @unique
+  expediente          Expediente     @relation(fields: [expedienteId], references: [id])
+  modeloUsado         String         @default("gemini-2.5-flash")
+  categoriaSugeridaId String?
+  categoriaSugerida   CategoriaTupa? @relation("CategoriaSugerida", fields: [categoriaSugeridaId], references: [id])
+  categoriaFinalId    String?
+  categoriaFinal      CategoriaTupa? @relation("CategoriaFinal", fields: [categoriaFinalId], references: [id])
+  confianzaScore      Float
+  datosExtraidosJson  Json
+  requisitosFaltantes String[]
+  fueCorregido        Boolean        @default(false)
+  tiempoInferenciaMs  Int?
+  revisadoPorId       String?
+  revisadoPor         Usuario?       @relation("RevisionIA", fields: [revisadoPorId], references: [id])
+  fechaRevision       DateTime?
 }
 
 model HistorialFlujo {
-  id                    String       @id @default(uuid())
-  expedienteId          String
-  expediente            Expediente   @relation(fields: [expedienteId], references: [id])
-  areaOrigenId          String
-  areaOrigen            Area         @relation("AreaOrigen", fields: [areaOrigenId], references: [id])
-  areaDestinoId         String
-  areaDestino           Area         @relation("AreaDestino", fields: [areaDestinoId], references: [id])
-  usuarioId             String
-  usuario               Usuario      @relation(fields: [usuarioId], references: [id])
-  accion                String
-  comentario            String?
-  archivoAdjuntoS3Key   String?
-  timestamp             DateTime     @default(now())
+  id                 String     @id @default(uuid())
+  expedienteId       String
+  expediente         Expediente @relation(fields: [expedienteId], references: [id])
+  areaOrigenId       String
+  areaOrigen         Area       @relation("AreaOrigen", fields: [areaOrigenId], references: [id])
+  areaDestinoId      String
+  areaDestino        Area       @relation("AreaDestino", fields: [areaDestinoId], references: [id])
+  usuarioId          String
+  usuario            Usuario    @relation(fields: [usuarioId], references: [id])
+  accion             String
+  comentario         String?
+  adjuntoStoragePath String?
+  timestamp          DateTime   @default(now())
 }
 
 model LogReporte {
@@ -144,12 +159,32 @@ model LogReporte {
 }
 
 model AuditLog {
-  id         String   @id @default(uuid())
-  usuarioId  String
-  usuario    Usuario  @relation(fields: [usuarioId], references: [id])
-  accion     String
-  entidad    String
-  detalle    String
-  ipAddress  String
-  createdAt  DateTime @default(now())
+  id        String   @id @default(uuid())
+  usuarioId String
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id])
+  accion    String
+  entidad   String
+  detalle   String
+  ipAddress String
+  createdAt DateTime @default(now())
+}
+
+model SolicitudAcceso {
+  id                 String          @id @default(uuid())
+  dni                String
+  nombres            String
+  apellidos          String
+  emailInstitucional String          @unique
+  areaSolicitadaId   String
+  areaSolicitada     Area            @relation(fields: [areaSolicitadaId], references: [id])
+  rolSolicitado      RolUsuario
+  motivo             String
+  estado             EstadoSolicitud @default(PENDIENTE)
+  revisadoPorId      String?
+  revisadoPor        Usuario?        @relation("SolicitudRevisadaPor", fields: [revisadoPorId], references: [id])
+  observacionAdmin   String?
+  createdAt          DateTime        @default(now())
+
+  @@index([estado, createdAt])
+  @@map("solicitudes_acceso")
 }

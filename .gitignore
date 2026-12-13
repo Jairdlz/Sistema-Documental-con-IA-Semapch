@@ -1,8 +1,12 @@
 .env
 .env.local
+.env.*.local
 node_modules/
 dist/
 .next/
 coverage/
 *.log
+*.tsbuildinfo
+semapach-datos-y-archivos-tesis/
+semapach_datos_tesis/
 

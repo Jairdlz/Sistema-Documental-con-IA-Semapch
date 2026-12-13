@@ -1,14 +1,13 @@
 import axios from "axios";
 
 export const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api",
+  baseURL: "/api/backend",
   withCredentials: true,
 });
 
-api.interceptors.request.use((config) => {
-  if (typeof window !== "undefined") {
-    const token = localStorage.getItem("semapach_access");
-    if (token) config.headers.Authorization = `Bearer ${token}`;
+api.interceptors.response.use(undefined, (error: unknown) => {
+  if (typeof window !== "undefined" && axios.isAxiosError(error) && error.response?.status === 401) {
+    window.dispatchEvent(new Event("semapach:session-ended"));
   }
-  return config;
+  return Promise.reject(error);
 });

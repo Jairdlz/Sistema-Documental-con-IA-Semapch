@@ -3,6 +3,8 @@
     "target": "ES2022",
     "module": "CommonJS",
     "moduleResolution": "Node",
+    "ignoreDeprecations": "6.0",
+    "noUncheckedSideEffectImports": false,
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,

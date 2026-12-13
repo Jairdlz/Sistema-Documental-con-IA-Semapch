@@ -4,3 +4,44 @@
 
 :root { color-scheme: light; }
 body { margin: 0; background: #f8fafc; color: #1e293b; font-family: Arial, sans-serif; }
+
+.water-panel {
+  background: linear-gradient(135deg, #06243b 0%, #0b3b60 54%, #0284c7 100%);
+  isolation: isolate;
+}
+
+.water-wave {
+  position: absolute;
+  z-index: 1;
+  right: -15%;
+  bottom: -7rem;
+  left: -15%;
+  height: 15rem;
+  border: 1px solid rgb(186 230 253 / 18%);
+  border-radius: 45% 55% 0 0 / 25% 35% 0 0;
+  background: linear-gradient(180deg, rgb(125 211 252 / 9%), rgb(14 116 144 / 30%));
+  pointer-events: none;
+}
+
+.water-wave-one { animation: water-drift 12s ease-in-out infinite alternate; }
+.water-wave-two {
+  bottom: -9rem;
+  left: -8%;
+  opacity: 0.65;
+  transform: rotate(-4deg);
+  animation: water-drift 16s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes water-drift {
+  from { transform: translateX(-2%) rotate(-2deg); }
+  to { transform: translateX(2%) rotate(2deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
