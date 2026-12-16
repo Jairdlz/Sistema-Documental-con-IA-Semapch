@@ -106,9 +106,12 @@ hay un calendario oficial de feriados configurado. Verde indica más de 3 días 
   obtiene métricas agregadas y expedientes recientes desde la base, con filtro por área para Área
   Técnica.
 
-Para configurar secretos de GitHub Actions y variables de Vercel/Render/Railway, consulta
-[DEPLOY_Y_SECRETOS.md](./DEPLOY_Y_SECRETOS.md). No publiques el dataset de personas ni claves
-reales; el frontend estático de GitHub Pages no puede ejecutar este backend.
+El despliegue de producción usa Vercel para el frontend Next.js y Render para el backend Express.
+La configuración de Render está en `render.yaml`; GitHub Actions construye el backend y despliega
+ambos servicios al hacer push a `main` o `master`. Configura primero los servicios y secretos
+indicados en [DEPLOY_Y_SECRETOS.md](./DEPLOY_Y_SECRETOS.md). GitHub Pages no puede ejecutar esta
+aplicación porque no admite el middleware, Route Handlers ni el backend dinámico de Next.js.
+No publiques el dataset de personas ni claves reales.
 
 Después de actualizar el código, regenera el cliente y aplica el cambio de esquema en tu proyecto
 Supabase desde la carpeta `backend`:

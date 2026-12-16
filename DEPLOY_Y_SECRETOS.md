@@ -8,12 +8,33 @@
 - La clave `SUPABASE_SERVICE_ROLE_KEY` y `GEMINI_API_KEY` son secretos de servidor. No deben llevar el prefijo `NEXT_PUBLIC_` ni enviarse al navegador.
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` es una clave publicable, pero debe usarse con RLS correcta; no sustituye a la clave `service_role`.
 
-## GitHub Actions
+## Despliegue con GitHub Actions
 
-1. En GitHub, abre **Settings → Secrets and variables → Actions**.
-2. Guarda allí solo secretos requeridos por los workflows, como `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y `GEMINI_API_KEY`.
-3. En los workflows, léelos mediante `${{ secrets.NOMBRE }}`. No los imprimas con `echo`, no los incluyas como argumentos visibles y evita activar `set -x`.
-4. Usa entornos protegidos y aprobaciones para despliegues de producción. No copies valores a archivos versionados.
+El workflow `.github/workflows/deploy.yml` compila el backend y despliega a Render y Vercel al
+hacer push a `main` o `master`, o al ejecutarlo manualmente desde **Actions**. No publica la app en
+GitHub Pages: Pages no ejecuta Next.js dinámico ni Express.
+
+1. Crea un proyecto en Vercel con el directorio raíz `frontend` y configura allí
+   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (o
+   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) y `BACKEND_API_URL` con la URL HTTPS de Render seguida
+   de `/api`.
+2. Crea el servicio de backend en Render usando el Blueprint `render.yaml`. Configura `DATABASE_URL`
+   (pooler), `DIRECT_URL`, `FRONTEND_ORIGIN` (el origen HTTPS del frontend en Vercel),
+   `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y `GEMINI_API_KEY` en el panel privado de Render.
+   `GEMINI_API_KEY` solo es necesaria para las funciones de IA.
+3. En Render, crea un Deploy Hook para el servicio y configura la rama de producción del servicio
+   con la misma rama que publicarás desde GitHub.
+4. En Vercel, copia el token, el Organization ID y el Project ID del proyecto.
+5. En GitHub, abre **Settings → Secrets and variables → Actions** y añade:
+   - `RENDER_DEPLOY_HOOK`: URL privada del Deploy Hook de Render.
+   - `VERCEL_TOKEN`: token de Vercel.
+   - `VERCEL_ORG_ID`: Organization ID de Vercel.
+   - `VERCEL_PROJECT_ID`: Project ID de Vercel.
+
+El workflow necesita esos cuatro secretos para completar los despliegues y falla explícitamente si
+faltan. No los imprimas en logs ni los guardes en archivos versionados. Las variables de runtime
+del backend se configuran en Render; no guardes credenciales de Supabase o Gemini como variables
+`NEXT_PUBLIC_*`.
 
 ## Vercel (frontend Next.js)
 
